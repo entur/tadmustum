@@ -5,6 +5,7 @@ export interface EstimatedVehicleJourney {
   recordedAtTime: string;
   lineRef: string;
   directionRef: string;
+  framedVehicleJourneyRef?: { dataFrameRef?: string; datedVehicleJourneyRef?: string };
   cancellation: boolean;
   estimatedVehicleJourneyCode: string;
   extraJourney: boolean;
@@ -12,6 +13,7 @@ export interface EstimatedVehicleJourney {
   routeRef: string;
   publishedLineName: string;
   groupOfLinesRef: string;
+  externalLineRef?: string;
   operatorRef: string;
   monitored: boolean;
   dataSource: string;
