@@ -6,6 +6,7 @@ import { useCancelExtrajourney } from '../plan-trip/hooks/useCancelExtrajourney.
 import { useAllowedCodespaces } from '../../shared/hooks/useAllowedCodespaces.tsx';
 import { usePersistentState } from '../../shared/hooks/usePersistentState.tsx';
 import { isClientError } from '../../shared/error-message/userFacingMessage.tsx';
+import UploadSiriEtButton from './components/UploadSiriEtButton.tsx';
 import Button from '@mui/material/Button';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -96,6 +97,8 @@ export default function CarPoolingTrips() {
   // highlight so paging away and back doesn't re-trigger the blink.
   const [hasPulsed, setHasPulsed] = useState(false);
   const [paginationModel, setPaginationModel] = useState({ page: 0, pageSize: 10 });
+  // Bumped to fetch the trips again, after an upload.
+  const [reloadCount, setReloadCount] = useState(0);
   const apiRef = useGridApiRef();
 
   const queryExtraJourneys = useQueryExtraJourney();
@@ -161,7 +164,7 @@ export default function CarPoolingTrips() {
         setError(toMessage(err, 'Could not load trips.'));
         setLoading(false);
       });
-  }, [allowedCodespaces, codespacesLoading, codespacesError, queryExtraJourneys]);
+  }, [allowedCodespaces, codespacesLoading, codespacesError, queryExtraJourneys, reloadCount]);
 
   const rows = useMemo(() => {
     if (!plannedTrips) return plannedTrips;
@@ -205,6 +208,19 @@ export default function CarPoolingTrips() {
       )
     );
     setSavedMessage('Trip cancelled.');
+  };
+
+  const handleUploaded = (savedTripIds: string[], errors: string[]) => {
+    if (savedTripIds.length) {
+      setReloadCount(count => count + 1);
+      setHighlightedTripId(savedTripIds[savedTripIds.length - 1]);
+    }
+    const uploaded = `Uploaded ${savedTripIds.length} trip${savedTripIds.length === 1 ? '' : 's'}.`;
+    if (errors.length) {
+      setActionError([uploaded, ...errors].join(' '));
+    } else {
+      setSavedMessage(uploaded);
+    }
   };
 
   // Once the saved row is in the grid, jump to the page that holds it and scroll
@@ -436,6 +452,9 @@ export default function CarPoolingTrips() {
         spacing={2}
         sx={{ alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', mb: 1 }}
       >
+        {adminCodespaces.length > 0 && (
+          <UploadSiriEtButton adminCodespaces={adminCodespaces} onDone={handleUploaded} />
+        )}
         <FormControlLabel
           control={
             <Checkbox
