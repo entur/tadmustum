@@ -191,6 +191,62 @@ const cancelExtrajourney =
     }
   };
 
+// Saves the journey as given, used by the XML upload.
+const createOrUpdateExtrajourney =
+  (uri: string, auth: AuthState, input: Extrajourney) =>
+  async (): Promise<{ data?: string; error?: AppError }> => {
+    if (!auth.user?.access_token) {
+      return {
+        error: {
+          message: 'Access token missing',
+          code: 'ACCESS_TOKEN_MISSING',
+          details: 'no auth.user.access_token',
+        },
+      };
+    }
+    const client = createClient(uri, auth);
+
+    const mutation = gql`
+      mutation CreateOrUpdateExtrajourney($input: ExtrajourneyInput!) {
+        createOrUpdateExtrajourney(input: $input)
+      }
+    `;
+
+    try {
+      const result = await client.mutate({
+        mutation,
+        variables: { input },
+        errorPolicy: 'all',
+      });
+
+      if (result.errors?.length) {
+        const error: AppError = {
+          message: result.errors[0].message,
+          code:
+            ((result.errors[0].extensions?.classification ??
+              result.errors[0].extensions?.code) as string) || 'GRAPHQL_ERROR',
+          details: result.errors[0].path,
+        };
+        return { error };
+      }
+
+      return { data: result.data?.createOrUpdateExtrajourney };
+    } catch (err) {
+      const error = err as ApolloError;
+      const appError: AppError = {
+        message: error.message,
+        code:
+          ((error.graphQLErrors?.[0]?.extensions?.classification ??
+            error.graphQLErrors?.[0]?.extensions?.code) as string) || 'NETWORK_ERROR',
+        details: {
+          networkError: error.networkError,
+          graphQLErrors: error.graphQLErrors,
+        },
+      };
+      return { error: appError };
+    }
+  };
+
 const queryExtraJourney =
   (uri: string, auth: AuthState) =>
   async (): Promise<{ data?: Extrajourney[]; error?: AppError }> => {
@@ -390,6 +446,12 @@ const api = (config: Config, auth?: AuthState) => {
       mutateExtrajourney(config['carpool-messages-api'] as string, auth as AuthState, formData),
     cancelExtrajourney: (originalTrip: Extrajourney) =>
       cancelExtrajourney(config['carpool-messages-api'] as string, auth as AuthState, originalTrip),
+    createOrUpdateExtrajourney: (input: Extrajourney) =>
+      createOrUpdateExtrajourney(
+        config['carpool-messages-api'] as string,
+        auth as AuthState,
+        input
+      ),
     queryExtraJourney: () =>
       queryExtraJourney(config['carpool-messages-api'] as string, auth as AuthState),
     bookPassengerRide: (originalTrip: Extrajourney, bookingData: PassengerBookingData) =>
