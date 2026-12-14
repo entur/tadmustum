@@ -1,7 +1,7 @@
 import {
   ApolloClient,
-  ApolloError,
   ApolloLink,
+  CombinedGraphQLErrors,
   gql,
   HttpLink,
   InMemoryCache,
@@ -36,6 +36,25 @@ const createClient = (uri: string, auth?: AuthState) => {
     link: ApolloLink.from([removeTypenameFromVariables(), new HttpLink({ uri, headers })]),
     cache: new InMemoryCache(),
   });
+};
+
+// GraphQL errors come as CombinedGraphQLErrors; anything else (HTTP status, network) is the
+// error itself.
+const toAppError = (error: unknown): AppError => {
+  if (CombinedGraphQLErrors.is(error)) {
+    const first = error.errors[0];
+    return {
+      message: first.message,
+      code:
+        ((first.extensions?.classification ?? first.extensions?.code) as string) || 'GRAPHQL_ERROR',
+      details: first.path,
+    };
+  }
+  return {
+    message: error instanceof Error ? error.message : String(error),
+    code: 'NETWORK_ERROR',
+    details: { networkError: error },
+  };
 };
 
 const getUserContext = (uri: string, auth: AuthState) => async () => {
@@ -79,37 +98,19 @@ const mutateExtrajourney =
     const variables = prepareCarpoolingFormData(formData);
 
     try {
-      const result = await client.mutate({
+      const result = await client.mutate<{ createOrUpdateExtrajourney: string }>({
         mutation,
         variables,
         errorPolicy: 'all',
       });
 
-      if (result.errors?.length) {
-        const error: AppError = {
-          message: result.errors[0].message,
-          code:
-            ((result.errors[0].extensions?.classification ??
-              result.errors[0].extensions?.code) as string) || 'GRAPHQL_ERROR',
-          details: result.errors[0].path,
-        };
-        return { error };
+      if (result.error) {
+        return { error: toAppError(result.error) };
       }
 
       return { data: result.data?.createOrUpdateExtrajourney };
     } catch (err) {
-      const error = err as ApolloError;
-      const appError: AppError = {
-        message: error.message,
-        code:
-          ((error.graphQLErrors?.[0]?.extensions?.classification ??
-            error.graphQLErrors?.[0]?.extensions?.code) as string) || 'NETWORK_ERROR',
-        details: {
-          networkError: error.networkError,
-          graphQLErrors: error.graphQLErrors,
-        },
-      };
-      return { error: appError };
+      return { error: toAppError(err) };
     }
   };
 
@@ -157,37 +158,19 @@ const cancelExtrajourney =
     };
 
     try {
-      const result = await client.mutate({
+      const result = await client.mutate<{ createOrUpdateExtrajourney: string }>({
         mutation,
         variables: { input },
         errorPolicy: 'all',
       });
 
-      if (result.errors?.length) {
-        const error: AppError = {
-          message: result.errors[0].message,
-          code:
-            ((result.errors[0].extensions?.classification ??
-              result.errors[0].extensions?.code) as string) || 'GRAPHQL_ERROR',
-          details: result.errors[0].path,
-        };
-        return { error };
+      if (result.error) {
+        return { error: toAppError(result.error) };
       }
 
       return { data: result.data?.createOrUpdateExtrajourney };
     } catch (err) {
-      const error = err as ApolloError;
-      const appError: AppError = {
-        message: error.message,
-        code:
-          ((error.graphQLErrors?.[0]?.extensions?.classification ??
-            error.graphQLErrors?.[0]?.extensions?.code) as string) || 'NETWORK_ERROR',
-        details: {
-          networkError: error.networkError,
-          graphQLErrors: error.graphQLErrors,
-        },
-      };
-      return { error: appError };
+      return { error: toAppError(err) };
     }
   };
 
@@ -279,20 +262,13 @@ const queryExtraJourney =
     `;
 
     try {
-      const result = await client.query({
+      const result = await client.query<{ extrajourneys: Extrajourney[] }>({
         query,
         errorPolicy: 'all',
       });
 
-      if (result.errors?.length) {
-        const error: AppError = {
-          message: result.errors[0].message,
-          code:
-            ((result.errors[0].extensions?.classification ??
-              result.errors[0].extensions?.code) as string) || 'GRAPHQL_ERROR',
-          details: result.errors[0].path,
-        };
-        return { error };
+      if (result.error) {
+        return { error: toAppError(result.error) };
       }
 
       const filtered = result.data?.extrajourneys.filter(
@@ -310,18 +286,7 @@ const queryExtraJourney =
 
       return { data: filtered };
     } catch (err) {
-      const error = err as ApolloError;
-      const appError: AppError = {
-        message: error.message,
-        code:
-          ((error.graphQLErrors?.[0]?.extensions?.classification ??
-            error.graphQLErrors?.[0]?.extensions?.code) as string) || 'NETWORK_ERROR',
-        details: {
-          networkError: error.networkError,
-          graphQLErrors: error.graphQLErrors,
-        },
-      };
-      return { error: appError };
+      return { error: toAppError(err) };
     }
   };
 
@@ -348,37 +313,19 @@ const bookPassengerRide =
     try {
       const variables = await prepareBookingData(originalTrip, bookingData, routeLeg);
 
-      const result = await client.mutate({
+      const result = await client.mutate<{ createOrUpdateExtrajourney: string }>({
         mutation,
         variables,
         errorPolicy: 'all',
       });
 
-      if (result.errors?.length) {
-        const error: AppError = {
-          message: result.errors[0].message,
-          code:
-            ((result.errors[0].extensions?.classification ??
-              result.errors[0].extensions?.code) as string) || 'GRAPHQL_ERROR',
-          details: result.errors[0].path,
-        };
-        return { error };
+      if (result.error) {
+        return { error: toAppError(result.error) };
       }
 
       return { data: result.data?.createOrUpdateExtrajourney };
     } catch (err) {
-      const error = err as ApolloError;
-      const appError: AppError = {
-        message: error.message,
-        code:
-          ((error.graphQLErrors?.[0]?.extensions?.classification ??
-            error.graphQLErrors?.[0]?.extensions?.code) as string) || 'NETWORK_ERROR',
-        details: {
-          networkError: error.networkError,
-          graphQLErrors: error.graphQLErrors,
-        },
-      };
-      return { error: appError };
+      return { error: toAppError(err) };
     }
   };
 
