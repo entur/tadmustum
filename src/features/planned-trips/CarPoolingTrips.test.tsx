@@ -8,6 +8,7 @@ import CarPoolingTrips from './CarPoolingTrips';
 
 const queryExtraJourneys = vi.fn();
 const cancelExtrajourney = vi.fn();
+const createOrUpdateExtrajourney = vi.fn();
 
 // Capture navigation so the action buttons' targets can be asserted; the rest
 // of react-router-dom (MemoryRouter, useLocation) stays real.
@@ -23,6 +24,10 @@ vi.mock('./hooks/useQueryExtraJourney.tsx', () => ({
 
 vi.mock('../plan-trip/hooks/useCancelExtrajourney.tsx', () => ({
   useCancelExtrajourney: () => cancelExtrajourney,
+}));
+
+vi.mock('./hooks/useCreateOrUpdateExtrajourney.tsx', () => ({
+  useCreateOrUpdateExtrajourney: () => createOrUpdateExtrajourney,
 }));
 
 // useAllowedCodespaces gates the trips query; the test pretends the user only
@@ -84,6 +89,7 @@ describe('CarPoolingTrips', () => {
   beforeEach(() => {
     queryExtraJourneys.mockReset();
     cancelExtrajourney.mockReset();
+    createOrUpdateExtrajourney.mockReset();
     navigateMock.mockReset();
     for (const key of Object.keys(codespacesOverride)) delete codespacesOverride[key];
     nowSpy = vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-05-20T00:00:00.000Z').valueOf());
@@ -369,6 +375,52 @@ describe('CarPoolingTrips', () => {
     // list and a confirmation snackbar is shown.
     expect(await screen.findByText('Trip cancelled.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Oslo S')).not.toBeInTheDocument());
+  });
+
+  describe('Upload SIRI ET XML', () => {
+    const journeyFile = (dataSource: string) =>
+      new File(
+        [
+          `<EstimatedVehicleJourney xmlns="http://www.siri.org.uk/siri">
+             <EstimatedVehicleJourneyCode>${dataSource}:ServiceJourney:up</EstimatedVehicleJourneyCode>
+             <DataSource>${dataSource}</DataSource>
+           </EstimatedVehicleJourney>`,
+        ],
+        'trip.xml',
+        { type: 'text/xml' }
+      );
+
+    it('saves the trips in the file and loads the list again', async () => {
+      queryExtraJourneys.mockResolvedValue({ data: [trip()] });
+      createOrUpdateExtrajourney.mockResolvedValue({ data: 'ENT:ServiceJourney:up' });
+
+      renderInRouter();
+      await screen.findByRole('row', { name: /Oslo S/ });
+      await userEvent.upload(screen.getByLabelText('Upload SIRI ET XML'), journeyFile('ENT'));
+
+      expect(await screen.findByText('Uploaded 1 trip.')).toBeInTheDocument();
+      expect(createOrUpdateExtrajourney).toHaveBeenCalledWith({
+        estimatedVehicleJourney: expect.objectContaining({
+          estimatedVehicleJourneyCode: 'ENT:ServiceJourney:up',
+        }),
+      });
+      await waitFor(() => expect(queryExtraJourneys).toHaveBeenCalledTimes(2));
+    });
+
+    it('does not send a trip in a codespace the user cannot write to', async () => {
+      queryExtraJourneys.mockResolvedValue({ data: [trip()] });
+
+      renderInRouter();
+      await screen.findByRole('row', { name: /Oslo S/ });
+      await userEvent.upload(screen.getByLabelText('Upload SIRI ET XML'), journeyFile('ATB'));
+
+      expect(
+        await screen.findByText(
+          "Uploaded 0 trips. ATB:ServiceJourney:up: you can't write to the codespace in DataSource, 'ATB'."
+        )
+      ).toBeInTheDocument();
+      expect(createOrUpdateExtrajourney).not.toHaveBeenCalled();
+    });
   });
 
   it('highlights only the row for the trip just saved (carried via navigation state)', async () => {
