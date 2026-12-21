@@ -7,13 +7,16 @@ export interface EstimatedCall {
   order: number;
   stopPointName: string;
   cancellation?: boolean;
+  requestStop?: boolean;
   destinationDisplay: string;
   aimedArrivalTime?: string;
   expectedArrivalTime?: string;
   latestExpectedArrivalTime?: string;
   aimedDepartureTime?: string;
   expectedDepartureTime?: string;
+  arrivalStatus?: string;
   arrivalBoardingActivity?: string;
+  departureStatus?: string;
   departureBoardingActivity?: string;
   departureStopAssignment: DepartureStopAssignment;
   expectedDepartureOccupancy?: VehicleOccupancyStructure[];
